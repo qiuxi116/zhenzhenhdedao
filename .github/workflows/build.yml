@@ -1,0 +1,656 @@
+name: Build Undertale Genocide JAR
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.10.2
+
+      - name: Generate and Build
+        run: |
+          set -euo pipefail
+          rm -rf undertalegenocide
+          mkdir -p undertalegenocide/src/main/java/com/example/undertalegenocide/client
+          mkdir -p undertalegenocide/src/main/resources/META-INF
+          mkdir -p undertalegenocide/src/main/resources/assets/undertalegenocide/lang
+          cd undertalegenocide
+
+          cat > settings.gradle << 'EOF'
+          pluginManagement {
+              repositories {
+                  mavenCentral()
+                  gradlePluginPortal()
+                  maven { url = 'https://maven.neoforged.net/releases' }
+              }
+          }
+          rootProject.name = 'undertalegenocide'
+          EOF
+
+          cat > gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx3G -Dfile.encoding=UTF-8
+          org.gradle.daemon=false
+          EOF
+
+          cat > build.gradle << 'EOF'
+          plugins {
+              id 'net.neoforged.moddev' version '2.0.78'
+          }
+          version = '1.0.0'
+          group = 'com.example.undertalegenocide'
+          base { archivesName = 'undertalegenocide' }
+          java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+          tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+          repositories { mavenCentral() }
+          neoForge {
+              version = '21.1.268'
+              runs {
+                  client { client() }
+                  server { server() }
+              }
+              mods {
+                  undertalegenocide { sourceSet sourceSets.main }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/UndertaleGenocideMod.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.neoforged.fml.common.Mod;
+
+          @Mod(UndertaleGenocideMod.MODID)
+          public class UndertaleGenocideMod {
+              public static final String MODID = "undertalegenocide";
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/GlobalLoveData.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.nbt.CompoundTag;
+          import net.minecraft.nbt.NbtAccounter;
+          import net.minecraft.nbt.NbtIo;
+          import net.neoforged.fml.loading.FMLPaths;
+
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+
+          public final class GlobalLoveData {
+              private static int globalLove = 0;
+
+              private GlobalLoveData() {}
+
+              private static Path file() {
+                  return FMLPaths.CONFIGDIR.get().resolve("undertalegenocide_global.dat");
+              }
+
+              public static void load() {
+                  Path path = file();
+                  if (!Files.exists(path)) {
+                      globalLove = 0;
+                      return;
+                  }
+                  try {
+                      CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
+                      globalLove = tag.getInt("global_love");
+                  } catch (Exception e) {
+                      globalLove = 0;
+                  }
+              }
+
+              public static void save() {
+                  CompoundTag tag = new CompoundTag();
+                  tag.putInt("global_love", globalLove);
+                  try {
+                      NbtIo.writeCompressed(tag, file());
+                  } catch (Exception ignored) {
+                  }
+              }
+
+              public static int get() {
+                  return globalLove;
+              }
+
+              public static void set(int value) {
+                  globalLove = Math.max(0, value);
+                  save();
+              }
+
+              public static void add(int delta) {
+                  if (delta == 0) return;
+                  globalLove += delta;
+                  save();
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/GenocideData.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.nbt.CompoundTag;
+          import net.minecraft.server.level.ServerPlayer;
+
+          public final class GenocideData {
+              private GenocideData() {}
+
+              public static int getExp(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_exp");
+              }
+
+              public static void setExp(ServerPlayer p, int v) {
+                  p.getPersistentData().putInt("ut_exp", v);
+              }
+
+              public static int getLocalLove(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_local_love");
+              }
+
+              public static void setLocalLove(ServerPlayer p, int v) {
+                  p.getPersistentData().putInt("ut_local_love", v);
+              }
+
+              public static int getStartGlobal(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_start_global");
+              }
+
+              public static boolean hasStartGlobal(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_has_start_global");
+              }
+
+              public static void setStartGlobal(ServerPlayer p, int v) {
+                  p.getPersistentData().putInt("ut_start_global", v);
+                  p.getPersistentData().putBoolean("ut_has_start_global", true);
+              }
+
+              public static boolean isFinished(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_finished");
+              }
+
+              public static void setFinished(ServerPlayer p) {
+                  p.getPersistentData().putBoolean("ut_finished", true);
+              }
+
+              public static void saveCheckpoint(ServerPlayer p, double x, double y, double z, String dim) {
+                  CompoundTag t = p.getPersistentData();
+                  t.putBoolean("ut_has_cp", true);
+                  t.putDouble("ut_cp_x", x);
+                  t.putDouble("ut_cp_y", y);
+                  t.putDouble("ut_cp_z", z);
+                  t.putString("ut_cp_dim", dim);
+              }
+
+              public static boolean hasCheckpoint(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_has_cp");
+              }
+
+              public static double getCpX(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_x");
+              }
+
+              public static double getCpY(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_y");
+              }
+
+              public static double getCpZ(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_z");
+              }
+
+              public static String getCpDim(ServerPlayer p) {
+                  return p.getPersistentData().getString("ut_cp_dim");
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/GenocideManager.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.core.registries.Registries;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+          import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+          import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+          import net.minecraft.resources.ResourceKey;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.server.MinecraftServer;
+          import net.minecraft.server.level.ServerLevel;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.sounds.SoundEvents;
+          import net.minecraft.sounds.SoundSource;
+          import net.minecraft.world.damagesource.DamageSource;
+          import net.minecraft.world.effect.MobEffectInstance;
+          import net.minecraft.world.effect.MobEffects;
+          import net.minecraft.world.entity.Entity;
+          import net.minecraft.world.entity.EntityType;
+          import net.minecraft.world.entity.LivingEntity;
+          import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+          import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+          import net.minecraft.world.entity.ai.attributes.Attributes;
+          import net.minecraft.world.entity.decoration.ArmorStand;
+          import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.entity.projectile.AbstractArrow;
+          import net.minecraft.world.level.Level;
+          import net.minecraft.world.level.storage.LevelResource;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+          import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+          import net.neoforged.neoforge.event.server.ServerStartingEvent;
+          import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+          import net.neoforged.neoforge.event.tick.ServerTickEvent;
+          import net.neoforged.neoforge.server.ServerLifecycleHooks;
+
+          import java.io.File;
+          import java.util.HashMap;
+          import java.util.Map;
+          import java.util.UUID;
+          import java.util.concurrent.ConcurrentHashMap;
+
+          @EventBusSubscriber(modid = UndertaleGenocideMod.MODID)
+          public final class GenocideManager {
+              private static final ResourceLocation MAXHP_ID =
+                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_hp");
+              private static final ResourceLocation ATK_ID =
+                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_atk");
+              private static final Map<UUID, Long> DISCONNECT_AT = new ConcurrentHashMap<>();
+              private static final int MAX_LOCAL_LOVE = 20;
+              private static volatile File pendingDeleteDir = null;
+
+              private static final int[] EXP_TABLE = {
+                  0, 10, 30, 70, 120, 200, 300, 500, 800, 1200,
+                  1700, 2500, 3500, 5000, 7000, 10000, 15000, 25000, 50000, 99999
+              };
+
+              private GenocideManager() {}
+
+              private static int loveFromExp(int exp) {
+                  int love = 1;
+                  for (int i = 1; i < EXP_TABLE.length; i++) {
+                      if (exp >= EXP_TABLE[i]) love = i + 1;
+                      else break;
+                  }
+                  return Math.min(love, MAX_LOCAL_LOVE);
+              }
+
+              private static int expFor(LivingEntity e) {
+                  EntityType<?> type = e.getType();
+                  if (type == EntityType.ENDER_DRAGON) return 1000;
+                  if (type == EntityType.WITHER) return 500;
+                  if (type == EntityType.WARDEN) return 300;
+                  if (type == EntityType.ELDER_GUARDIAN) return 200;
+                  if (type == EntityType.ENDERMAN) return 50;
+                  if (type == EntityType.GHAST) return 60;
+                  if (type == EntityType.BLAZE) return 35;
+                  if (type == EntityType.WITCH) return 40;
+                  if (type == EntityType.EVOKER) return 45;
+                  if (type == EntityType.RAVAGER) return 80;
+                  if (type == EntityType.IRON_GOLEM) return 50;
+                  if (type == EntityType.CREEPER) return 20;
+                  if (type == EntityType.SKELETON) return 15;
+                  if (type == EntityType.ZOMBIE) return 10;
+                  if (type == EntityType.SPIDER) return 12;
+                  if (type == EntityType.SLIME) return 8;
+                  if (type == EntityType.MAGMA_CUBE) return 16;
+                  if (type == EntityType.PIGLIN) return 25;
+                  if (type == EntityType.ZOMBIFIED_PIGLIN) return 20;
+                  if (type == EntityType.PILLAGER) return 25;
+                  if (type == EntityType.VINDICATOR) return 30;
+                  if (type == EntityType.VILLAGER) return 5;
+                  return Math.max(1, (int) (e.getMaxHealth() / 2.0F));
+              }
+
+              public static void ensureStartGlobal(ServerPlayer p) {
+                  if (!GenocideData.hasStartGlobal(p)) {
+                      GenocideData.setStartGlobal(p, GlobalLoveData.get());
+                      GenocideData.setLocalLove(p, 1);
+                      GenocideData.setExp(p, 0);
+                  }
+              }
+
+              public static void applyAttributes(ServerPlayer p) {
+                  int total = GlobalLoveData.get();
+                  AttributeInstance maxHp = p.getAttribute(Attributes.MAX_HEALTH);
+                  if (maxHp != null) {
+                      maxHp.removeModifier(MAXHP_ID);
+                      if (total > 0) {
+                          maxHp.addPermanentModifier(new AttributeModifier(
+                              MAXHP_ID, total * 2.0D, AttributeModifier.Operation.ADD_VALUE));
+                      }
+                  }
+                  AttributeInstance atk = p.getAttribute(Attributes.ATTACK_DAMAGE);
+                  if (atk != null) {
+                      atk.removeModifier(ATK_ID);
+                      if (total > 0) {
+                          atk.addPermanentModifier(new AttributeModifier(
+                              ATK_ID, total * 1.0D, AttributeModifier.Operation.ADD_VALUE));
+                      }
+                  }
+              }
+
+              public static void saveCheckpoint(ServerPlayer p) {
+                  GenocideData.saveCheckpoint(p, p.getX(), p.getY(), p.getZ(),
+                      p.level().dimension().location().toString());
+                  p.displayClientMessage(Component.literal("存档点已保存")
+                      .withStyle(ChatFormatting.GREEN), true);
+              }
+
+              public static void loadCheckpoint(ServerPlayer p) {
+                  if (!GenocideData.hasCheckpoint(p)) {
+                      p.displayClientMessage(Component.literal("还没有存档点")
+                          .withStyle(ChatFormatting.RED), true);
+                      return;
+                  }
+                  String dimStr = GenocideData.getCpDim(p);
+                  ResourceLocation rl = ResourceLocation.tryParse(dimStr);
+                  if (rl == null) return;
+                  MinecraftServer server = p.getServer();
+                  if (server == null) return;
+                  ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, rl);
+                  ServerLevel target = server.getLevel(key);
+                  if (target == null) return;
+
+                  p.teleportTo(target,
+                      GenocideData.getCpX(p), GenocideData.getCpY(p), GenocideData.getCpZ(p),
+                      p.getYRot(), p.getXRot());
+                  p.clearFire();
+                  p.deathTime = 0;
+                  p.hurtTime = 0;
+                  p.invulnerableTime = 0;
+                  p.removeAllEffects();
+                  p.setHealth(p.getMaxHealth());
+                  p.getFoodData().setFoodLevel(20);
+                  p.getFoodData().setSaturation(20.0F);
+                  p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4));
+                  p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0));
+
+                  p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(),
+                      SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
+                  p.connection.send(new ClientboundSetTitleTextPacket(
+                      Component.literal("你充满了决心")
+                          .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+                  p.connection.send(new ClientboundSetSubtitleTextPacket(
+                      Component.literal("死亡不是终点").withStyle(ChatFormatting.GRAY)));
+                  p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
+                  p.displayClientMessage(Component.literal("读档成功，LOVE 保留")
+                      .withStyle(ChatFormatting.GRAY), true);
+              }
+
+              private static ServerPlayer getKiller(DamageSource source) {
+                  Entity e = source.getEntity();
+                  if (e instanceof ServerPlayer sp) return sp;
+                  Entity direct = source.getDirectEntity();
+                  if (direct instanceof AbstractArrow arrow
+                      && arrow.getOwner() instanceof ServerPlayer sp) return sp;
+                  return null;
+              }
+
+              @SubscribeEvent
+              public static void onLivingDeath(LivingDeathEvent event) {
+                  if (event.getEntity() instanceof ServerPlayer p) {
+                      if (GenocideData.hasCheckpoint(p)) {
+                          event.setCanceled(true);
+                          loadCheckpoint(p);
+                      }
+                      return;
+                  }
+                  if (event.getEntity() instanceof Player || event.getEntity() instanceof ArmorStand) return;
+
+                  ServerPlayer killer = getKiller(event.getSource());
+                  if (killer == null) return;
+                  ensureStartGlobal(killer);
+                  if (GenocideData.isFinished(killer)) return;
+
+                  int start = GenocideData.getStartGlobal(killer);
+                  int oldLove = GenocideData.getLocalLove(killer);
+                  int addExp = expFor(event.getEntity());
+                  int newExp = GenocideData.getExp(killer) + addExp;
+                  GenocideData.setExp(killer, newExp);
+                  int newLove = loveFromExp(newExp);
+                  GenocideData.setLocalLove(killer, newLove);
+
+                  int currentGlobal;
+                  if (newLove >= MAX_LOCAL_LOVE) {
+                      currentGlobal = start + 20;
+                  } else {
+                      currentGlobal = start + Math.max(0, newLove - 1);
+                  }
+                  GlobalLoveData.set(currentGlobal);
+
+                  if (newLove > oldLove) {
+                      applyAttributes(killer);
+                      killer.setHealth(killer.getMaxHealth());
+                      killer.displayClientMessage(Component.literal(
+                          "EXP +" + addExp + "  LV " + newLove + "  全局 LOVE " + currentGlobal)
+                          .withStyle(ChatFormatting.DARK_RED), false);
+                  } else {
+                      killer.displayClientMessage(Component.literal(
+                          "EXP +" + addExp + "  总EXP " + newExp + "  全局 LOVE " + currentGlobal)
+                          .withStyle(ChatFormatting.GRAY), true);
+                  }
+
+                  if (newLove >= MAX_LOCAL_LOVE) {
+                      GenocideData.setFinished(killer);
+                      Component msg = Component.literal("这里什么都不剩了，让我们去往下一个世界吧")
+                          .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
+                      killer.connection.send(new ClientboundSetTitleTextPacket(msg));killer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
+                      killer.displayClientMessage(msg, false);
+                      DISCONNECT_AT.put(killer.getUUID(), System.currentTimeMillis() + 5000L);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+                  if (event.getEntity() instanceof ServerPlayer p) {
+                      ensureStartGlobal(p);
+                      applyAttributes(p);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void onServerStarting(ServerStartingEvent event) {
+                  GlobalLoveData.load();
+              }
+
+              @SubscribeEvent
+              public static void onServerStopped(ServerStoppedEvent event) {
+                  File dir = pendingDeleteDir;
+                  pendingDeleteDir = null;
+                  if (dir != null && dir.exists()) {
+                      deleteDir(dir);
+                  }
+              }
+
+              private static void deleteDir(File file) {
+                  if (file.isDirectory()) {
+                      File[] children = file.listFiles();
+                      if (children != null) {
+                          for (File child : children) {
+                              deleteDir(child);
+                          }
+                      }
+                  }
+                  file.delete();
+              }
+
+              @SubscribeEvent
+              public static void onServerTick(ServerTickEvent.Post event) {
+                  if (DISCONNECT_AT.isEmpty()) return;
+                  MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+                  if (server == null) return;
+                  long now = System.currentTimeMillis();
+                  for (Map.Entry<UUID, Long> entry : new HashMap<>(DISCONNECT_AT).entrySet()) {
+                      if (now < entry.getValue()) continue;
+                      ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
+                      if (p != null) {
+                          try {
+                              pendingDeleteDir = server.getWorldPath(LevelResource.ROOT).toFile();
+                          } catch (Exception ignored) {
+                          }
+                          p.connection.disconnect(Component.literal(
+                              "这里什么都不剩了，让我们去往下一个世界吧"));
+                      }
+                      DISCONNECT_AT.remove(entry.getKey());
+                  }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/client/KeyBindings.java << 'EOF'
+          package com.example.undertalegenocide.client;
+
+          import com.example.undertalegenocide.UndertaleGenocideMod;
+          import com.mojang.blaze3d.platform.InputConstants;
+          import net.minecraft.client.KeyMapping;
+          import net.neoforged.api.distmarker.Dist;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+          import org.lwjgl.glfw.GLFW;
+
+          public final class KeyBindings {
+              public static final KeyMapping SAVE = new KeyMapping(
+                  "key.undertalegenocide.save",
+                  InputConstants.Type.KEYSYM,
+                  GLFW.GLFW_KEY_G,
+                  "key.categories.undertalegenocide"
+              );
+              public static final KeyMapping LOAD = new KeyMapping(
+                  "key.undertalegenocide.load",
+                  InputConstants.Type.KEYSYM,
+                  GLFW.GLFW_KEY_V,
+                  "key.categories.undertalegenocide"
+              );
+
+              private KeyBindings() {}
+
+              @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+              public static class Register {
+                  @SubscribeEvent
+                  public static void onRegister(RegisterKeyMappingsEvent event) {
+                      event.register(SAVE);
+                      event.register(LOAD);
+                  }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/client/ClientEvents.java << 'EOF'
+          package com.example.undertalegenocide.client;
+
+          import com.example.undertalegenocide.GenocideManager;
+          import com.example.undertalegenocide.UndertaleGenocideMod;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.neoforged.api.distmarker.Dist;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+          import java.util.UUID;
+
+          @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT)
+          public final class ClientEvents {
+              private ClientEvents() {}
+
+              @SubscribeEvent
+              public static void onClientTick(ClientTickEvent.Post event) {
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.player == null || mc.screen != null) return;
+                  if (mc.getSingleplayerServer() == null) return;
+
+                  while (KeyBindings.SAVE.consumeClick()) {
+                      UUID id = mc.player.getUUID();
+                      var server = mc.getSingleplayerServer();
+                      server.execute(() -> {
+                          ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                          if (sp != null) GenocideManager.saveCheckpoint(sp);
+                      });
+                  }
+
+                  while (KeyBindings.LOAD.consumeClick()) {
+                      UUID id = mc.player.getUUID();
+                      var server = mc.getSingleplayerServer();
+                      server.execute(() -> {
+                          ServerPlayer sp = server.getPlayerList().getPlayer(id);
+                          if (sp != null) GenocideManager.loadCheckpoint(sp);
+                      });
+                  }
+              }
+          }
+          EOF
+
+          cat > src/main/resources/META-INF/neoforge.mods.toml << 'EOF'
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+
+          [[mods]]
+          modId="undertalegenocide"
+          version="1.0.0"
+          displayName="Undertale Genocide"
+          description='''传说之下：全局 LOVE 跨存档，单存档提升20点后删档进入下一个世界。不同生物提供不同EXP。'''
+
+          [[dependencies.undertalegenocide]]
+          modId="neoforge"
+          type="required"
+          versionRange="[21.1.0,)"
+          ordering="NONE"
+          side="BOTH"
+
+          [[dependencies.undertalegenocide]]
+          modId="minecraft"
+          type="required"
+          versionRange="[1.21.1,1.21.2)"
+          ordering="NONE"
+          side="BOTH"
+          EOF
+
+          cat > src/main/resources/pack.mcmeta << 'EOF'
+          {
+            "pack": {
+              "description": "undertalegenocide resources",
+              "pack_format": 34
+            }
+          }
+          EOF
+
+          cat > src/main/resources/assets/undertalegenocide/lang/zh_cn.json << 'EOF'
+          {
+            "key.undertalegenocide.save": "设置存档点",
+            "key.undertalegenocide.load": "读档（决心）",
+            "key.categories.undertalegenocide": "传说之下：屠杀线"
+          }
+          EOF
+
+          cat > src/main/resources/assets/undertalegenocide/lang/en_us.json << 'EOF'
+          {
+            "key.undertalegenocide.save": "Save Point",
+            "key.undertalegenocide.load": "Load (Determination)",
+            "key.categories.undertalegenocide": "Undertale Genocide"
+          }
+          EOF
+
+          gradle build --no-daemon --stacktrace --console=plain
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: undertalegenocide-jar
+          path: undertalegenocide/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
