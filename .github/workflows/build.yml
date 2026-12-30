@@ -26,8 +26,14 @@ jobs:
           set -euo pipefail
           rm -rf undertalegenocide
           mkdir -p undertalegenocide/src/main/java/com/example/undertalegenocide/client
+          mkdir -p undertalegenocide/src/main/java/com/example/undertalegenocide/network
           mkdir -p undertalegenocide/src/main/resources/META-INF
           mkdir -p undertalegenocide/src/main/resources/assets/undertalegenocide/lang
+          mkdir -p undertalegenocide/src/main/resources/assets/undertalegenocide/models/item
+          mkdir -p undertalegenocide/src/main/resources/assets/undertalegenocide/textures/item
+          mkdir -p undertalegenocide/src/main/resources/assets/undertalegenocide/textures/gui
+          mkdir -p undertalegenocide/src/main/resources/data/minecraft/tags/item
+          mkdir -p undertalegenocide/src/main/resources/data/c/tags/item/tools
           cd undertalegenocide
 
           cat > settings.gradle << 'EOF'
@@ -71,11 +77,90 @@ jobs:
           cat > src/main/java/com/example/undertalegenocide/UndertaleGenocideMod.java << 'EOF'
           package com.example.undertalegenocide;
 
+          import net.minecraft.world.item.Item;
+          import net.minecraft.world.item.Tiers;
+          import net.neoforged.bus.api.IEventBus;
           import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.registries.DeferredItem;
+          import net.neoforged.neoforge.registries.DeferredRegister;
 
           @Mod(UndertaleGenocideMod.MODID)
           public class UndertaleGenocideMod {
               public static final String MODID = "undertalegenocide";
+              public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+
+              public static final DeferredItem<ToyKnifeItem> TOY_KNIFE = ITEMS.register("toy_knife",
+                  () -> new ToyKnifeItem(Tiers.WOOD, new Item.Properties()
+                      .stacksTo(1)
+                      .fireResistant()));
+
+              public static final DeferredItem<RealKnifeItem> REAL_KNIFE = ITEMS.register("real_knife",
+                  () -> new RealKnifeItem(Tiers.IRON, new Item.Properties()
+                      .stacksTo(1)
+                      .fireResistant()));
+
+              public UndertaleGenocideMod(IEventBus modBus) {
+                  ITEMS.register(modBus);
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/ToyKnifeItem.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.SwordItem;
+          import net.minecraft.world.item.Tier;
+          import net.minecraft.world.item.TooltipFlag;
+          import net.minecraft.world.item.TooltipContext;
+          import java.util.List;
+
+          public class ToyKnifeItem extends SwordItem {
+              public ToyKnifeItem(Tier tier, Properties props) {
+                  super(tier, props);
+              }
+
+              @Override
+              public Component getName(ItemStack stack) {
+                  return Component.literal("玩具刀").withStyle(ChatFormatting.LIGHT_PURPLE);
+              }
+
+              @Override
+              public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+                  tooltip.add(Component.literal("初始攻击力 3，随 LOVE 成长").withStyle(ChatFormatting.GRAY));
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/RealKnifeItem.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.world.item.ItemStack;
+          import net.minecraft.world.item.SwordItem;
+          import net.minecraft.world.item.Tier;
+          import net.minecraft.world.item.TooltipFlag;
+          import net.minecraft.world.item.TooltipContext;
+          import java.util.List;
+
+          public class RealKnifeItem extends SwordItem {
+              public RealKnifeItem(Tier tier, Properties props) {
+                  super(tier, props);
+              }
+
+              @Override
+              public Component getName(ItemStack stack) {
+                  return Component.literal("真正的刀").withStyle(ChatFormatting.RED);
+              }
+
+              @Override
+              public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+                  tooltip.add(Component.literal("一把真正的刀=)").withStyle(ChatFormatting.RED));
+                  tooltip.add(Component.literal("初始 99 伤害，每 1 LOVE +10 伤害").withStyle(ChatFormatting.DARK_RED));
+              }
           }
           EOF
 
@@ -92,6 +177,7 @@ jobs:
 
           public final class GlobalLoveData {
               private static int globalLove = 0;
+              private static boolean realKnife = false;
 
               private GlobalLoveData() {}
 
@@ -103,37 +189,41 @@ jobs:
                   Path path = file();
                   if (!Files.exists(path)) {
                       globalLove = 0;
+                      realKnife = false;
                       return;
                   }
                   try {
                       CompoundTag tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
                       globalLove = tag.getInt("global_love");
+                      realKnife = tag.getBoolean("real_knife");
                   } catch (Exception e) {
                       globalLove = 0;
+                      realKnife = false;
                   }
               }
 
               public static void save() {
                   CompoundTag tag = new CompoundTag();
                   tag.putInt("global_love", globalLove);
+                  tag.putBoolean("real_knife", realKnife);
                   try {
                       NbtIo.writeCompressed(tag, file());
                   } catch (Exception ignored) {
                   }
               }
 
-              public static int get() {
-                  return globalLove;
-              }
+              public static int get() { return globalLove; }
 
               public static void set(int value) {
                   globalLove = Math.max(0, value);
                   save();
               }
 
-              public static void add(int delta) {
-                  if (delta == 0) return;
-                  globalLove += delta;
+              public static boolean isRealKnife() { return realKnife; }
+
+              public static void setRealKnife(boolean v) {
+                  if (realKnife == v) return;
+                  realKnife = v;
                   save();
               }
           }
@@ -148,42 +238,18 @@ jobs:
           public final class GenocideData {
               private GenocideData() {}
 
-              public static int getExp(ServerPlayer p) {
-                  return p.getPersistentData().getInt("ut_exp");
-              }
-
-              public static void setExp(ServerPlayer p, int v) {
-                  p.getPersistentData().putInt("ut_exp", v);
-              }
-
-              public static int getLocalLove(ServerPlayer p) {
-                  return p.getPersistentData().getInt("ut_local_love");
-              }
-
-              public static void setLocalLove(ServerPlayer p, int v) {
-                  p.getPersistentData().putInt("ut_local_love", v);
-              }
-
-              public static int getStartGlobal(ServerPlayer p) {
-                  return p.getPersistentData().getInt("ut_start_global");
-              }
-
-              public static boolean hasStartGlobal(ServerPlayer p) {
-                  return p.getPersistentData().getBoolean("ut_has_start_global");
-              }
-
+              public static int getExp(ServerPlayer p) { return p.getPersistentData().getInt("ut_exp"); }
+              public static void setExp(ServerPlayer p, int v) { p.getPersistentData().putInt("ut_exp", v); }
+              public static int getLocalLove(ServerPlayer p) { return p.getPersistentData().getInt("ut_local_love"); }
+              public static void setLocalLove(ServerPlayer p, int v) { p.getPersistentData().putInt("ut_local_love", v); }
+              public static int getStartGlobal(ServerPlayer p) { return p.getPersistentData().getInt("ut_start_global"); }
+              public static boolean hasStartGlobal(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_has_start_global"); }
               public static void setStartGlobal(ServerPlayer p, int v) {
                   p.getPersistentData().putInt("ut_start_global", v);
                   p.getPersistentData().putBoolean("ut_has_start_global", true);
               }
-
-              public static boolean isFinished(ServerPlayer p) {
-                  return p.getPersistentData().getBoolean("ut_finished");
-              }
-
-              public static void setFinished(ServerPlayer p) {
-                  p.getPersistentData().putBoolean("ut_finished", true);
-              }
+              public static boolean isFinished(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_finished"); }
+              public static void setFinished(ServerPlayer p) { p.getPersistentData().putBoolean("ut_finished", true); }
 
               public static void saveCheckpoint(ServerPlayer p, double x, double y, double z, String dim) {
                   CompoundTag t = p.getPersistentData();
@@ -193,25 +259,168 @@ jobs:
                   t.putDouble("ut_cp_z", z);
                   t.putString("ut_cp_dim", dim);
               }
+              public static boolean hasCheckpoint(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_has_cp"); }
+              public static double getCpX(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_x"); }
+              public static double getCpY(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_y"); }
+              public static double getCpZ(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_z"); }
+              public static String getCpDim(ServerPlayer p) { return p.getPersistentData().getString("ut_cp_dim"); }
+          }
+          EOF
 
-              public static boolean hasCheckpoint(ServerPlayer p) {
-                  return p.getPersistentData().getBoolean("ut_has_cp");
+          cat > src/main/java/com/example/undertalegenocide/KnifeManager.java << 'EOF'
+          package com.example.undertalegenocide;
+
+          import net.minecraft.ChatFormatting;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+          import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+          import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.server.level.ServerPlayer;
+          import net.minecraft.sounds.SoundEvents;
+          import net.minecraft.sounds.SoundSource;
+          import net.minecraft.world.entity.EquipmentSlot;
+          import net.minecraft.world.entity.EquipmentSlotGroup;
+          import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+          import net.minecraft.world.entity.ai.attributes.Attributes;
+          import net.minecraft.world.entity.player.Inventory;
+          import net.minecraft.world.item.ItemStack;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+          import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+          import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
+          import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+          import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+          @EventBusSubscriber(modid = UndertaleGenocideMod.MODID)
+          public final class KnifeManager {
+              private static final ResourceLocation GROWTH_ID =
+                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "knife_growth");
+              private KnifeManager() {}
+
+              public static boolean isKnife(ItemStack s) {
+                  return s.is(UndertaleGenocideMod.TOY_KNIFE.get()) || s.is(UndertaleGenocideMod.REAL_KNIFE.get());
               }
 
-              public static double getCpX(ServerPlayer p) {
-                  return p.getPersistentData().getDouble("ut_cp_x");
+              private static ItemStack makeKnife() {
+                  if (GlobalLoveData.isRealKnife() || GlobalLoveData.get() >= 20) {
+                      GlobalLoveData.setRealKnife(true);
+                      return new ItemStack(UndertaleGenocideMod.REAL_KNIFE.get());
+                  }
+                  return new ItemStack(UndertaleGenocideMod.TOY_KNIFE.get());
               }
 
-              public static double getCpY(ServerPlayer p) {
-                  return p.getPersistentData().getDouble("ut_cp_y");
+              public static void ensureKnife(ServerPlayer p) {
+                  if (!p.isAlive()) return;
+                  boolean hadReal = GlobalLoveData.isRealKnife();
+                  boolean shouldReal = GlobalLoveData.isRealKnife() || GlobalLoveData.get() >= 20;
+                  if (shouldReal && !GlobalLoveData.isRealKnife()) GlobalLoveData.setRealKnife(true);
+                  boolean realNow = GlobalLoveData.isRealKnife();
+
+                  Inventory inv = p.getInventory();
+                  boolean found = false;
+                  for (int i = 0; i < inv.getContainerSize(); i++) {
+                      ItemStack s = inv.getItem(i);
+                      if (!isKnife(s)) continue;
+                      if (found) {
+                          inv.setItem(i, ItemStack.EMPTY);
+                      } else {
+                          found = true;
+                          ItemStack wanted = makeKnife();
+                          if (!ItemStack.isSameItemSameComponents(s, wanted) || s.getCount() != 1) inv.setItem(i, wanted);
+                      }
+                  }
+                  ItemStack off = p.getOffhandItem();
+                  if (isKnife(off)) {
+                      if (found) p.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                      else {
+                          found = true;
+                          ItemStack wanted = makeKnife();
+                          if (!ItemStack.isSameItemSameComponents(off, wanted) || off.getCount() != 1) p.setItemSlot(EquipmentSlot.OFFHAND, wanted);
+                      }
+                  }
+                  if (!found) {
+                      ItemStack st = makeKnife();
+                      if (!inv.add(st)) p.drop(st, false);
+                  }
+
+                  if (!hadReal && realNow) {
+                      p.displayClientMessage(Component.literal("玩具刀……变成了真正的刀。").withStyle(ChatFormatting.RED, ChatFormatting.BOLD), false);
+                      p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("真正的刀").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)));
+                      p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("一把真正的刀=)").withStyle(ChatFormatting.RED)));
+                      p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
+                      p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.8F, 1.4F);
+                  }
               }
 
-              public static double getCpZ(ServerPlayer p) {
-                  return p.getPersistentData().getDouble("ut_cp_z");
+              public static void onLove20Reached(ServerPlayer p) {
+                  GlobalLoveData.setRealKnife(true);
+                  ensureKnife(p);
               }
 
-              public static String getCpDim(ServerPlayer p) {
-                  return p.getPersistentData().getString("ut_cp_dim");
+              @SubscribeEvent
+              public static void onItemAttributes(ItemAttributeModifierEvent event) {
+                  ItemStack stack = event.getItemStack();
+                  if (!isKnife(stack)) return;
+                  if (event.getSlotType() != EquipmentSlotGroup.MAINHAND) return;
+
+                  int love = Math.max(1, GlobalLoveData.get());
+                  double targetDamage;
+                  if (stack.is(UndertaleGenocideMod.REAL_KNIFE.get())) {
+                      targetDamage = 99.0D + (love - 1) * 10.0D;
+                  } else {
+                      targetDamage = 3.0D + (love - 1) * 1.0D;
+                  }
+
+                  double playerGlobalBonus = GlobalLoveData.get() * 1.0D;
+                  double modifier = targetDamage - 1.0D - playerGlobalBonus;
+
+                  event.addModifier(Attributes.ATTACK_DAMAGE,
+                      new AttributeModifier(GROWTH_ID, modifier, AttributeModifier.Operation.ADD_VALUE),
+                      EquipmentSlotGroup.MAINHAND);
+              }
+
+              @SubscribeEvent
+              public static void onItemToss(ItemTossEvent event) {
+                  if (isKnife(event.getEntity().getItem())) {
+                      event.setCanceled(true);
+                      if (event.getPlayer() instanceof ServerPlayer sp) ensureKnife(sp);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void onDestroyItem(PlayerDestroyItemEvent event) {
+                  if (isKnife(event.getOriginal())) {
+                      event.setCanceled(true);
+                      if (event.getEntity() instanceof ServerPlayer sp) ensureKnife(sp);
+                  }
+              }
+
+              @SubscribeEvent
+              public static void onPlayerDrops(PlayerEvent.PlayerDropsEvent event) {
+                  event.getDrops().removeIf(e -> isKnife(e.getItem()));
+              }
+
+              @SubscribeEvent
+              public static void onPlayerTick(PlayerTickEvent.Post event) {
+                  if (!(event.getEntity() instanceof ServerPlayer p)) return;
+                  if (p.tickCount % 5 == 0) ensureKnife(p);
+              }
+
+              @SubscribeEvent
+              public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+                  if (event.getEntity() instanceof ServerPlayer p) ensureKnife(p);
+              }
+
+              @SubscribeEvent
+              public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+                  if (event.getEntity() instanceof ServerPlayer p) ensureKnife(p);
+              }
+
+              @SubscribeEvent
+              public static void onClone(PlayerEvent.Clone event) {
+                  if (event.getEntity() instanceof ServerPlayer p) ensureKnife(p);
               }
           }
           EOF
@@ -219,6 +428,7 @@ jobs:
           cat > src/main/java/com/example/undertalegenocide/GenocideManager.java << 'EOF'
           package com.example.undertalegenocide;
 
+          import com.example.undertalegenocide.network.UndertaleNetwork;
           import net.minecraft.ChatFormatting;
           import net.minecraft.core.registries.Registries;
           import net.minecraft.network.chat.Component;
@@ -236,7 +446,6 @@ jobs:
           import net.minecraft.world.effect.MobEffectInstance;
           import net.minecraft.world.effect.MobEffects;
           import net.minecraft.world.entity.Entity;
-          import net.minecraft.world.entity.EntityType;
           import net.minecraft.world.entity.LivingEntity;
           import net.minecraft.world.entity.ai.attributes.AttributeInstance;
           import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -249,10 +458,12 @@ jobs:
           import net.neoforged.bus.api.SubscribeEvent;
           import net.neoforged.fml.common.EventBusSubscriber;
           import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+          import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
           import net.neoforged.neoforge.event.entity.player.PlayerEvent;
           import net.neoforged.neoforge.event.server.ServerStartingEvent;
           import net.neoforged.neoforge.event.server.ServerStoppedEvent;
           import net.neoforged.neoforge.event.tick.ServerTickEvent;
+          import net.neoforged.neoforge.network.PacketDistributor;
           import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
           import java.io.File;
@@ -263,10 +474,8 @@ jobs:
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID)
           public final class GenocideManager {
-              private static final ResourceLocation MAXHP_ID =
-                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_hp");
-              private static final ResourceLocation ATK_ID =
-                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_atk");
+              private static final ResourceLocation MAXHP_ID = ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_hp");
+              private static final ResourceLocation ATK_ID = ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "love_atk");
               private static final Map<UUID, Long> DISCONNECT_AT = new ConcurrentHashMap<>();
               private static final int MAX_LOCAL_LOVE = 20;
               private static volatile File pendingDeleteDir = null;
@@ -288,30 +497,7 @@ jobs:
               }
 
               private static int expFor(LivingEntity e) {
-                  EntityType<?> type = e.getType();
-                  if (type == EntityType.ENDER_DRAGON) return 1000;
-                  if (type == EntityType.WITHER) return 500;
-                  if (type == EntityType.WARDEN) return 300;
-                  if (type == EntityType.ELDER_GUARDIAN) return 200;
-                  if (type == EntityType.ENDERMAN) return 50;
-                  if (type == EntityType.GHAST) return 60;
-                  if (type == EntityType.BLAZE) return 35;
-                  if (type == EntityType.WITCH) return 40;
-                  if (type == EntityType.EVOKER) return 45;
-                  if (type == EntityType.RAVAGER) return 80;
-                  if (type == EntityType.IRON_GOLEM) return 50;
-                  if (type == EntityType.CREEPER) return 20;
-                  if (type == EntityType.SKELETON) return 15;
-                  if (type == EntityType.ZOMBIE) return 10;
-                  if (type == EntityType.SPIDER) return 12;
-                  if (type == EntityType.SLIME) return 8;
-                  if (type == EntityType.MAGMA_CUBE) return 16;
-                  if (type == EntityType.PIGLIN) return 25;
-                  if (type == EntityType.ZOMBIFIED_PIGLIN) return 20;
-                  if (type == EntityType.PILLAGER) return 25;
-                  if (type == EntityType.VINDICATOR) return 30;
-                  if (type == EntityType.VILLAGER) return 5;
-                  return Math.max(1, (int) (e.getMaxHealth() / 2.0F));
+                  return Math.max(1, (int) Math.ceil(e.getMaxHealth()));
               }
 
               public static void ensureStartGlobal(ServerPlayer p) {
@@ -327,46 +513,33 @@ jobs:
                   AttributeInstance maxHp = p.getAttribute(Attributes.MAX_HEALTH);
                   if (maxHp != null) {
                       maxHp.removeModifier(MAXHP_ID);
-                      if (total > 0) {
-                          maxHp.addPermanentModifier(new AttributeModifier(
-                              MAXHP_ID, total * 2.0D, AttributeModifier.Operation.ADD_VALUE));
-                      }
+                      if (total > 0) maxHp.addPermanentModifier(new AttributeModifier(MAXHP_ID, total * 2.0D, AttributeModifier.Operation.ADD_VALUE));
                   }
                   AttributeInstance atk = p.getAttribute(Attributes.ATTACK_DAMAGE);
                   if (atk != null) {
                       atk.removeModifier(ATK_ID);
-                      if (total > 0) {
-                          atk.addPermanentModifier(new AttributeModifier(
-                              ATK_ID, total * 1.0D, AttributeModifier.Operation.ADD_VALUE));
-                      }
+                      if (total > 0) atk.addPermanentModifier(new AttributeModifier(ATK_ID, total * 1.0D, AttributeModifier.Operation.ADD_VALUE));
                   }
               }
 
               public static void saveCheckpoint(ServerPlayer p) {
-                  GenocideData.saveCheckpoint(p, p.getX(), p.getY(), p.getZ(),
-                      p.level().dimension().location().toString());
-                  p.displayClientMessage(Component.literal("存档点已保存")
-                      .withStyle(ChatFormatting.GREEN), true);
+                  GenocideData.saveCheckpoint(p, p.getX(), p.getY(), p.getZ(), p.level().dimension().location().toString());
+                  p.displayClientMessage(Component.literal("存档点已保存").withStyle(ChatFormatting.GREEN), true);
               }
 
               public static void loadCheckpoint(ServerPlayer p) {
                   if (!GenocideData.hasCheckpoint(p)) {
-                      p.displayClientMessage(Component.literal("还没有存档点")
-                          .withStyle(ChatFormatting.RED), true);
+                      p.displayClientMessage(Component.literal("还没有存档点").withStyle(ChatFormatting.RED), true);
                       return;
                   }
-                  String dimStr = GenocideData.getCpDim(p);
-                  ResourceLocation rl = ResourceLocation.tryParse(dimStr);
+                  ResourceLocation rl = ResourceLocation.tryParse(GenocideData.getCpDim(p));
                   if (rl == null) return;
                   MinecraftServer server = p.getServer();
                   if (server == null) return;
-                  ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, rl);
-                  ServerLevel target = server.getLevel(key);
+                  ServerLevel target = server.getLevel(ResourceKey.create(Registries.DIMENSION, rl));
                   if (target == null) return;
 
-                  p.teleportTo(target,
-                      GenocideData.getCpX(p), GenocideData.getCpY(p), GenocideData.getCpZ(p),
-                      p.getYRot(), p.getXRot());
+                  p.teleportTo(target, GenocideData.getCpX(p), GenocideData.getCpY(p), GenocideData.getCpZ(p), p.getYRot(), p.getXRot());
                   p.clearFire();
                   p.deathTime = 0;
                   p.hurtTime = 0;
@@ -378,25 +551,36 @@ jobs:
                   p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 4));
                   p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0));
 
-                  p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(),
-                      SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
-                  p.connection.send(new ClientboundSetTitleTextPacket(
-                      Component.literal("你充满了决心")
-                          .withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
-                  p.connection.send(new ClientboundSetSubtitleTextPacket(
-                      Component.literal("死亡不是终点").withStyle(ChatFormatting.GRAY)));
+                  p.serverLevel().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.0F);
+                  p.connection.send(new ClientboundSetTitleTextPacket(Component.literal("你充满了决心").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)));
+                  p.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("死亡不是终点").withStyle(ChatFormatting.GRAY)));
                   p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 10));
-                  p.displayClientMessage(Component.literal("读档成功，LOVE 保留")
-                      .withStyle(ChatFormatting.GRAY), true);
+                  p.displayClientMessage(Component.literal("读档成功，LOVE 保留").withStyle(ChatFormatting.GRAY), true);
               }
 
               private static ServerPlayer getKiller(DamageSource source) {
                   Entity e = source.getEntity();
                   if (e instanceof ServerPlayer sp) return sp;
                   Entity direct = source.getDirectEntity();
-                  if (direct instanceof AbstractArrow arrow
-                      && arrow.getOwner() instanceof ServerPlayer sp) return sp;
+                  if (direct instanceof AbstractArrow arrow && arrow.getOwner() instanceof ServerPlayer sp) return sp;
                   return null;
+              }
+
+              @SubscribeEvent
+              public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+                  LivingEntity target = event.getEntity();
+                  if (!(target.level() instanceof ServerLevel)) return;
+                  float amount = event.getAmount();
+                  if (amount < 0.5F) return;
+                  int color = target instanceof Player ? 1 : 0;
+                  PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
+                      new UndertaleNetwork.DamageNumberFx(
+                          target.getX(),
+                          target.getY() + target.getBbHeight() * 0.95D,
+                          target.getZ(),
+                          amount,
+                          color
+                      ));
               }
 
               @SubscribeEvent
@@ -423,31 +607,24 @@ jobs:
                   int newLove = loveFromExp(newExp);
                   GenocideData.setLocalLove(killer, newLove);
 
-                  int currentGlobal;
-                  if (newLove >= MAX_LOCAL_LOVE) {
-                      currentGlobal = start + 20;
-                  } else {
-                      currentGlobal = start + Math.max(0, newLove - 1);
-                  }
+                  int currentGlobal = newLove >= MAX_LOCAL_LOVE ? start + 20 : start + Math.max(0, newLove - 1);
                   GlobalLoveData.set(currentGlobal);
 
                   if (newLove > oldLove) {
                       applyAttributes(killer);
                       killer.setHealth(killer.getMaxHealth());
-                      killer.displayClientMessage(Component.literal(
-                          "EXP +" + addExp + "  LV " + newLove + "  全局 LOVE " + currentGlobal)
-                          .withStyle(ChatFormatting.DARK_RED), false);
+                      killer.displayClientMessage(Component.literal("EXP +" + addExp + "  LV " + newLove + "  全局 LOVE " + currentGlobal).withStyle(ChatFormatting.DARK_RED), false);
                   } else {
-                      killer.displayClientMessage(Component.literal(
-                          "EXP +" + addExp + "  总EXP " + newExp + "  全局 LOVE " + currentGlobal)
-                          .withStyle(ChatFormatting.GRAY), true);
+                      killer.displayClientMessage(Component.literal("EXP +" + addExp + "  总EXP " + newExp + "  全局 LOVE " + currentGlobal).withStyle(ChatFormatting.GRAY), true);
                   }
 
+                  if (currentGlobal >= 20 && !GlobalLoveData.isRealKnife()) KnifeManager.onLove20Reached(killer);
                   if (newLove >= MAX_LOCAL_LOVE) {
+                      KnifeManager.onLove20Reached(killer);
                       GenocideData.setFinished(killer);
-                      Component msg = Component.literal("这里什么都不剩了，让我们去往下一个世界吧")
-                          .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
-                      killer.connection.send(new ClientboundSetTitleTextPacket(msg));killer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
+                      Component msg = Component.literal("这里什么都不剩了，让我们去往下一个世界吧").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
+                      killer.connection.send(new ClientboundSetTitleTextPacket(msg));
+                      killer.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
                       killer.displayClientMessage(msg, false);
                       DISCONNECT_AT.put(killer.getUUID(), System.currentTimeMillis() + 5000L);
                   }
@@ -458,31 +635,24 @@ jobs:
                   if (event.getEntity() instanceof ServerPlayer p) {
                       ensureStartGlobal(p);
                       applyAttributes(p);
+                      KnifeManager.ensureKnife(p);
                   }
               }
 
               @SubscribeEvent
-              public static void onServerStarting(ServerStartingEvent event) {
-                  GlobalLoveData.load();
-              }
+              public static void onServerStarting(ServerStartingEvent event) { GlobalLoveData.load(); }
 
               @SubscribeEvent
               public static void onServerStopped(ServerStoppedEvent event) {
                   File dir = pendingDeleteDir;
                   pendingDeleteDir = null;
-                  if (dir != null && dir.exists()) {
-                      deleteDir(dir);
-                  }
+                  if (dir != null && dir.exists()) deleteDir(dir);
               }
 
               private static void deleteDir(File file) {
                   if (file.isDirectory()) {
                       File[] children = file.listFiles();
-                      if (children != null) {
-                          for (File child : children) {
-                              deleteDir(child);
-                          }
-                      }
+                      if (children != null) for (File child : children) deleteDir(child);
                   }
                   file.delete();
               }
@@ -497,15 +667,154 @@ jobs:
                       if (now < entry.getValue()) continue;
                       ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
                       if (p != null) {
-                          try {
-                              pendingDeleteDir = server.getWorldPath(LevelResource.ROOT).toFile();
-                          } catch (Exception ignored) {
-                          }
-                          p.connection.disconnect(Component.literal(
-                              "这里什么都不剩了，让我们去往下一个世界吧"));
+                          try { pendingDeleteDir = server.getWorldPath(LevelResource.ROOT).toFile(); } catch (Exception ignored) {}
+                          p.connection.disconnect(Component.literal("这里什么都不剩了，让我们去往下一个世界吧"));
                       }
                       DISCONNECT_AT.remove(entry.getKey());
                   }
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/network/UndertaleNetwork.java << 'EOF'
+          package com.example.undertalegenocide.network;
+
+          import com.example.undertalegenocide.UndertaleGenocideMod;
+          import net.minecraft.network.RegistryFriendlyByteBuf;
+          import net.minecraft.network.codec.ByteBufCodecs;
+          import net.minecraft.network.codec.StreamCodec;
+          import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+          import net.minecraft.resources.ResourceLocation;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+          import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+          @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, bus = EventBusSubscriber.Bus.MOD)
+          public class UndertaleNetwork {
+              public record DamageNumberFx(double x, double y, double z, float amount, int color) implements CustomPacketPayload {
+                  public static final Type<DamageNumberFx> TYPE =
+                      new Type<>(ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "damage_number"));
+                  public static final StreamCodec<RegistryFriendlyByteBuf, DamageNumberFx> STREAM_CODEC = StreamCodec.composite(
+                      ByteBufCodecs.DOUBLE, DamageNumberFx::x,
+                      ByteBufCodecs.DOUBLE, DamageNumberFx::y,
+                      ByteBufCodecs.DOUBLE, DamageNumberFx::z,
+                      ByteBufCodecs.FLOAT, DamageNumberFx::amount,
+                      ByteBufCodecs.VAR_INT, DamageNumberFx::color,
+                      DamageNumberFx::new
+                  );
+                  @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+              }
+
+              @SubscribeEvent
+              public static void register(RegisterPayloadHandlersEvent event) {
+                  PayloadRegistrar r = event.registrar("1");
+                  r.playToClient(DamageNumberFx.TYPE, DamageNumberFx.STREAM_CODEC,
+                      (p, c) -> c.enqueueWork(() -> com.example.undertalegenocide.client.DamageNumberRenderer.add(
+                          p.x(), p.y(), p.z(), p.amount(), p.color()
+                      )));
+              }
+          }
+          EOF
+
+          cat > src/main/java/com/example/undertalegenocide/client/DamageNumberRenderer.java << 'EOF'
+          package com.example.undertalegenocide.client;
+
+          import com.example.undertalegenocide.UndertaleGenocideMod;
+          import com.mojang.blaze3d.vertex.PoseStack;
+          import com.mojang.blaze3d.vertex.VertexConsumer;
+          import com.mojang.math.Axis;
+          import net.minecraft.client.Minecraft;
+          import net.minecraft.client.renderer.MultiBufferSource;
+          import net.minecraft.client.renderer.RenderType;
+          import net.minecraft.client.renderer.texture.OverlayTexture;
+          import net.minecraft.resources.ResourceLocation;
+          import net.minecraft.world.phys.Vec3;
+          import net.neoforged.api.distmarker.Dist;
+          import net.neoforged.bus.api.SubscribeEvent;
+          import net.neoforged.fml.common.EventBusSubscriber;
+          import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+          import java.util.List;
+          import java.util.concurrent.CopyOnWriteArrayList;
+
+          @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT)
+          public class DamageNumberRenderer {
+              private static final ResourceLocation TEX =
+                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "textures/gui/damage_numbers.png");
+
+              private static class Number {
+                  final double x, y, z;
+                  final float amount;
+                  final int color;
+                  final long start;
+                  Number(double x, double y, double z, float amount, int color, long start) {
+                      this.x = x; this.y = y; this.z = z; this.amount = amount; this.color = color; this.start = start;
+                  }
+              }
+
+              private static final List<Number> LIST = new CopyOnWriteArrayList<>();
+
+              public static void add(double x, double y, double z, float amount, int color) {
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.level != null) LIST.add(new Number(x, y, z, amount, color, mc.level.getGameTime()));
+              }
+
+              @SubscribeEvent
+              public static void onRender(RenderLevelStageEvent event) {
+                  if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
+                  Minecraft mc = Minecraft.getInstance();
+                  if (mc.level == null || LIST.isEmpty()) return;
+
+                  float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+                  long gameTime = mc.level.getGameTime();
+                  Vec3 cam = event.getCamera().getPosition();
+                  PoseStack pose = event.getPoseStack();
+                  MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+                  RenderType type = RenderType.entityTranslucent(TEX);
+                  VertexConsumer vc = buffers.getBuffer(type);
+
+                  for (Number n : LIST) {
+                      float age = (gameTime - n.start) + partial;
+                      if (age < 0.0F || age >= 18.0F) continue;
+                      float alpha = 1.0F - age / 18.0F;
+                      float pop = age < 3.0F ? 1.5F - age * 0.15F : 1.0F;
+                      double y = n.y + age * 0.035D;
+
+                      pose.pushPose();
+                      pose.translate(n.x - cam.x, y - cam.y, n.z - cam.z);
+                      pose.mulPose(Axis.YP.rotationDegrees(-event.getCamera().getYRot()));
+                      pose.mulPose(Axis.XP.rotationDegrees(event.getCamera().getXRot()));
+
+                      String text = String.valueOf((int) Math.ceil(n.amount));
+                      float size = 0.32F * pop;
+                      float total = text.length() * size;
+                      float startX = -total / 2.0F;
+                      float r, g, b;
+                      if (n.color == 1) { r = 1.0F; g = 0.15F; b = 0.15F; }
+                      else if (n.color == 2) { r = 1.0F; g = 0.9F; b = 0.2F; }
+                      else { r = 1.0F; g = 1.0F; b = 1.0F; }
+
+                      for (int i = 0; i < text.length(); i++) {
+                          int d = text.charAt(i) - '0';
+                          if (d < 0 || d > 9) continue;
+                          float u0 = (d * 16.0F) / 160.0F;
+                          float u1 = ((d + 1) * 16.0F) / 160.0F;
+                          quad(pose, vc, startX + i * size, 0.0F, size, size, u0, 0.0F, u1, 1.0F, r, g, b, alpha);
+                      }
+                      pose.popPose();
+                  }
+          buffers.endBatch(type);
+                  LIST.removeIf(n -> (gameTime - n.start) >= 18L);
+              }
+
+              private static void quad(PoseStack pose, VertexConsumer vc, float x, float y, float w, float h,
+                                       float u0, float v0, float u1, float v1,
+                                       float r, float g, float b, float a) {
+                  PoseStack.Pose p = pose.last();
+                  vc.addVertex(p, x, y, 0.0F).setColor(r, g, b, a).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, 0.0F, 0.0F, 1.0F);
+                  vc.addVertex(p, x + w, y, 0.0F).setColor(r, g, b, a).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, 0.0F, 0.0F, 1.0F);
+                  vc.addVertex(p, x + w, y + h, 0.0F).setColor(r, g, b, a).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, 0.0F, 0.0F, 1.0F);
+                  vc.addVertex(p, x, y + h, 0.0F).setColor(r, g, b, a).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(p, 0.0F, 0.0F, 1.0F);
               }
           }
           EOF
@@ -523,21 +832,9 @@ jobs:
           import org.lwjgl.glfw.GLFW;
 
           public final class KeyBindings {
-              public static final KeyMapping SAVE = new KeyMapping(
-                  "key.undertalegenocide.save",
-                  InputConstants.Type.KEYSYM,
-                  GLFW.GLFW_KEY_G,
-                  "key.categories.undertalegenocide"
-              );
-              public static final KeyMapping LOAD = new KeyMapping(
-                  "key.undertalegenocide.load",
-                  InputConstants.Type.KEYSYM,
-                  GLFW.GLFW_KEY_V,
-                  "key.categories.undertalegenocide"
-              );
-
+              public static final KeyMapping SAVE = new KeyMapping("key.undertalegenocide.save", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.undertalegenocide");
+              public static final KeyMapping LOAD = new KeyMapping("key.undertalegenocide.load", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.undertalegenocide");
               private KeyBindings() {}
-
               @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
               public static class Register {
                   @SubscribeEvent
@@ -560,13 +857,11 @@ jobs:
           import net.neoforged.bus.api.SubscribeEvent;
           import net.neoforged.fml.common.EventBusSubscriber;
           import net.neoforged.neoforge.client.event.ClientTickEvent;
-
           import java.util.UUID;
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT)
           public final class ClientEvents {
               private ClientEvents() {}
-
               @SubscribeEvent
               public static void onClientTick(ClientTickEvent.Post event) {
                   Minecraft mc = Minecraft.getInstance();
@@ -581,7 +876,6 @@ jobs:
                           if (sp != null) GenocideManager.saveCheckpoint(sp);
                       });
                   }
-
                   while (KeyBindings.LOAD.consumeClick()) {
                       UUID id = mc.player.getUUID();
                       var server = mc.getSingleplayerServer();
@@ -603,7 +897,7 @@ jobs:
           modId="undertalegenocide"
           version="1.0.0"
           displayName="Undertale Genocide"
-          description='''传说之下：全局 LOVE 跨存档，单存档提升20点后删档进入下一个世界。不同生物提供不同EXP。'''
+          description='''传说之下：全局 LOVE 跨存档，EXP 按生物最大生命值结算，成长武器玩具刀/真正的刀，并显示传说之下风格伤害数字。'''
 
           [[dependencies.undertalegenocide]]
           modId="neoforge"
@@ -633,7 +927,9 @@ jobs:
           {
             "key.undertalegenocide.save": "设置存档点",
             "key.undertalegenocide.load": "读档（决心）",
-            "key.categories.undertalegenocide": "传说之下：屠杀线"
+            "key.categories.undertalegenocide": "传说之下：屠杀线",
+            "item.undertalegenocide.toy_knife": "玩具刀",
+            "item.undertalegenocide.real_knife": "真正的刀"
           }
           EOF
 
@@ -641,9 +937,186 @@ jobs:
           {
             "key.undertalegenocide.save": "Save Point",
             "key.undertalegenocide.load": "Load (Determination)",
-            "key.categories.undertalegenocide": "Undertale Genocide"
+            "key.categories.undertalegenocide": "Undertale Genocide",
+            "item.undertalegenocide.toy_knife": "Toy Knife",
+            "item.undertalegenocide.real_knife": "Real Knife"
           }
           EOF
+
+          cat > src/main/resources/assets/undertalegenocide/models/item/toy_knife.json << 'EOF'
+          {
+            "parent": "minecraft:item/handheld",
+            "textures": {
+              "layer0": "undertalegenocide:item/toy_knife"
+            }
+          }
+          EOF
+
+          cat > src/main/resources/assets/undertalegenocide/models/item/real_knife.json << 'EOF'
+          {
+            "parent": "minecraft:item/handheld",
+            "textures": {
+              "layer0": "undertalegenocide:item/real_knife"
+            }
+          }
+          EOF
+
+          cat > src/main/resources/data/minecraft/tags/item/swords.json << 'EOF'
+          {
+            "replace": false,
+            "values": [
+              "undertalegenocide:toy_knife",
+              "undertalegenocide:real_knife"
+            ]
+          }
+          EOF
+
+          cat > src/main/resources/data/c/tags/item/tools/sword.json << 'EOF'
+          {
+            "replace": false,
+            "values": [
+              "undertalegenocide:toy_knife",
+              "undertalegenocide:real_knife"
+            ]
+          }
+          EOF
+
+          python3 - << 'PY'
+          import struct, zlib
+
+          def write_png(path, pixels, w, h):
+              raw = b''
+              for y in range(h):
+                  raw += b'\x00'
+                  for x in range(w):
+                      raw += bytes(pixels[y][x])
+              def chunk(tag, data):
+                  return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+              png = b'\x89PNG\r\n\x1a\n'
+              png += chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+              png += chunk(b'IDAT', zlib.compress(raw, 9))
+              png += chunk(b'IEND', b'')
+              with open(path, 'wb') as f:
+                  f.write(png)
+
+          DIGITS = {
+              '0': ["01110","10001","10011","10101","11001","10001","01110"],
+              '1': ["00100","01100","00100","00100","00100","00100","01110"],
+              '2': ["01110","10001","00001","00010","00100","01000","11111"],
+              '3': ["11110","00001","00001","01110","00001","00001","11110"],
+              '4': ["00010","00110","01010","10010","11111","00010","00010"],
+              '5': ["11111","10000","10000","11110","00001","00001","11110"],
+              '6': ["01110","10000","10000","11110","10001","10001","01110"],
+              '7': ["11111","00001","00010","00100","01000","01000","01000"],
+              '8': ["01110","10001","10001","01110","10001","10001","01110"],
+              '9': ["01110","10001","10001","01111","00001","00001","01110"],
+          }
+
+          def draw_digit(bitmap, ox):
+              white = (255,255,255,255)
+              black = (0,0,0,255)
+              clear = (0,0,0,0)
+              sheet = [[clear for _ in range(16)] for _ in range(16)]
+              for y in range(7):
+                  for x in range(5):
+                      if bitmap[y][x] == '1':
+                          for sy in range(2):
+                              for sx in range(2):
+                                  px = ox + x*2 + sx
+                                  py = 1 + y*2 + sy
+                                  if 0 <= px < 16 and 0 <= py < 16:
+                                      sheet[py][px] = white
+              out = [row[:] for row in sheet]
+              for y in range(16):
+                  for x in range(16):
+                      if sheet[y][x] != clear: continue
+                      for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                          nx, ny = x+dx, y+dy
+                          if 0 <= nx < 16 and 0 <= ny < 16 and sheet[ny][nx] != clear:
+                              out[y][x] = black
+                              break
+              return out
+
+          sheet = [[(0,0,0,0) for _ in range(160)] for _ in range(16)]
+          for d in range(10):
+              part = draw_digit(DIGITS[str(d)], 3)
+              for y in range(16):
+                  for x in range(16):
+                      sheet[y][d*16+x] = part[y][x]
+
+          write_png('src/main/resources/assets/undertalegenocide/textures/gui/damage_numbers.png', sheet, 160, 16)
+
+          def make_toy():
+              T=(0,0,0,0); p=[[T for _ in range(16)] for _ in range(16)]
+              outline=(70,30,55,255); hi=(255,255,255,255); blade=(255,210,235,255); sh=(230,150,195,255); h=(255,105,180,255); hs=(190,60,125,255)
+              for i in range(16):
+                  x=i; y=15-i
+                  if 6<=i<=13:
+                      p[y][x]=blade
+                      if x+1<16: p[y][x+1]=blade
+                      if y-1>=0: p[y-1][x]=blade
+                      if 8<=i<=11:
+                          if x+2<16: p[y][x+2]=sh
+                          if y-1>=0: p[y-1][x+1]=hi
+                      if 13<=i<=14 and x+1<16: p[y][x+1]=hi
+                  if 2<=i<=5:
+                      p[y][x]=h
+                      if x+1<16: p[y][x+1]=hs
+                      if y-1>=0: p[y-1][x]=hs
+                  if i==6:
+                      p[y][x]=outline
+                      if x+1<16: p[y][x+1]=outline
+                      if y-1>=0: p[y-1][x]=outline
+              out=[[False]*16 for _ in range(16)]
+              for y in range(16):
+                  for x in range(16):
+                      if p[y][x]!=T: continue
+                      for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
+                          nx,ny=x+dx,y+dy
+                          if 0<=nx<16 and 0<=ny<16 and p[ny][nx]!=T:
+                              out[y][x]=True; break
+              for y in range(16):
+                  for x in range(16):
+                      if out[y][x]: p[y][x]=outline
+              return p
+
+          def make_real():
+              T=(0,0,0,0); p=[[T for _ in range(16)] for _ in range(16)]
+              glow=(255,40,40,180); outline=(90,0,0,255); hi=(255,110,110,255); blade=(230,0,0,255); dark=(150,0,0,255); h=(70,0,0,255); hh=(130,0,0,255)
+              for i in range(16):
+                  x=i; y=15-i
+                  if 6<=i<=13:
+                      p[y][x]=blade
+                      if x+1<16: p[y][x+1]=dark
+                      if y-1>=0: p[y-1][x]=dark
+                      if 8<=i<=12:
+                          if x+2<16: p[y][x+2]=hi
+                          if y-1>=0: p[y-1][x+1]=hi
+                      if 13<=i<=14 and x+1<16: p[y][x+1]=hi
+                  if 2<=i<=5:
+                      p[y][x]=h
+                      if x+1<16: p[y][x+1]=hh
+                      if y-1>=0: p[y-1][x]=hh
+                  if i==6:
+                      p[y][x]=outline
+                      if x+1<16: p[y][x+1]=outline
+                      if y-1>=0: p[y-1][x]=outline
+              out=[[False]*16 for _ in range(16)]
+              for y in range(16):
+                  for x in range(16):
+                      if p[y][x]!=T: continue
+                      for dx,dy in ((1,0),(-1,0),(0,1),(0,-1),(1,1),(1,-1),(-1,1),(-1,-1)):
+                          nx,ny=x+dx,y+dy
+                          if 0<=nx<16 and 0<=ny<16 and p[ny][nx]!=T:
+                              out[y][x]=True; break
+              for y in range(16):
+                  for x in range(16):
+                      if out[y][x]: p[y][x]=glow
+              return p
+
+          write_png('src/main/resources/assets/undertalegenocide/textures/item/toy_knife.png', make_toy(), 16, 16)
+          write_png('src/main/resources/assets/undertalegenocide/textures/item/real_knife.png', make_real(), 16, 16)
+          PY
 
           gradle build --no-daemon --stacktrace --console=plain
 
