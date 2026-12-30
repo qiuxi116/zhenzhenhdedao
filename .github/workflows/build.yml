@@ -13,10 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.10.2
@@ -56,12 +58,24 @@ jobs:
           plugins {
               id 'net.neoforged.moddev' version '2.0.78'
           }
+
           version = '1.0.0'
           group = 'com.example.undertalegenocide'
+
           base { archivesName = 'undertalegenocide' }
-          java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
-          tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
-          repositories { mavenCentral() }
+
+          java {
+              toolchain.languageVersion = JavaLanguageVersion.of(21)
+          }
+
+          tasks.withType(JavaCompile).configureEach {
+              options.encoding = 'UTF-8'
+          }
+
+          repositories {
+              mavenCentral()
+          }
+
           neoForge {
               version = '21.1.268'
               runs {
@@ -90,14 +104,14 @@ jobs:
               public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
 
               public static final DeferredItem<ToyKnifeItem> TOY_KNIFE = ITEMS.register("toy_knife",
-                  () -> new ToyKnifeItem(Tiers.WOOD, new Item.Properties()
-                      .stacksTo(1)
-                      .fireResistant()));
+                      () -> new ToyKnifeItem(Tiers.WOOD, new Item.Properties()
+                              .stacksTo(1)
+                              .fireResistant()));
 
               public static final DeferredItem<RealKnifeItem> REAL_KNIFE = ITEMS.register("real_knife",
-                  () -> new RealKnifeItem(Tiers.IRON, new Item.Properties()
-                      .stacksTo(1)
-                      .fireResistant()));
+                      () -> new RealKnifeItem(Tiers.IRON, new Item.Properties()
+                              .stacksTo(1)
+                              .fireResistant()));
 
               public UndertaleGenocideMod(IEventBus modBus) {
                   ITEMS.register(modBus);
@@ -110,6 +124,7 @@ jobs:
 
           import net.minecraft.ChatFormatting;
           import net.minecraft.network.chat.Component;
+          import net.minecraft.world.item.Item;
           import net.minecraft.world.item.ItemStack;
           import net.minecraft.world.item.SwordItem;
           import net.minecraft.world.item.Tier;
@@ -138,6 +153,7 @@ jobs:
 
           import net.minecraft.ChatFormatting;
           import net.minecraft.network.chat.Component;
+          import net.minecraft.world.item.Item;
           import net.minecraft.world.item.ItemStack;
           import net.minecraft.world.item.SwordItem;
           import net.minecraft.world.item.Tier;
@@ -210,14 +226,18 @@ jobs:
                   }
               }
 
-              public static int get() { return globalLove; }
+              public static int get() {
+                  return globalLove;
+              }
 
               public static void set(int value) {
                   globalLove = Math.max(0, value);
                   save();
               }
 
-              public static boolean isRealKnife() { return realKnife; }
+              public static boolean isRealKnife() {
+                  return realKnife;
+              }
 
               public static void setRealKnife(boolean v) {
                   if (realKnife == v) return;
@@ -236,18 +256,42 @@ jobs:
           public final class GenocideData {
               private GenocideData() {}
 
-              public static int getExp(ServerPlayer p) { return p.getPersistentData().getInt("ut_exp"); }
-              public static void setExp(ServerPlayer p, int v) { p.getPersistentData().putInt("ut_exp", v); }
-              public static int getLocalLove(ServerPlayer p) { return p.getPersistentData().getInt("ut_local_love"); }
-              public static void setLocalLove(ServerPlayer p, int v) { p.getPersistentData().putInt("ut_local_love", v); }
-              public static int getStartGlobal(ServerPlayer p) { return p.getPersistentData().getInt("ut_start_global"); }
-              public static boolean hasStartGlobal(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_has_start_global"); }
+              public static int getExp(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_exp");
+              }
+
+              public static void setExp(ServerPlayer p, int v) {
+                  p.getPersistentData().putInt("ut_exp", v);
+              }
+
+              public static int getLocalLove(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_local_love");
+              }
+
+              public static void setLocalLove(ServerPlayer p, int v) {
+                  p.getPersistentData().putInt("ut_local_love", v);
+              }
+
+              public static int getStartGlobal(ServerPlayer p) {
+                  return p.getPersistentData().getInt("ut_start_global");
+              }
+
+              public static boolean hasStartGlobal(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_has_start_global");
+              }
+
               public static void setStartGlobal(ServerPlayer p, int v) {
                   p.getPersistentData().putInt("ut_start_global", v);
                   p.getPersistentData().putBoolean("ut_has_start_global", true);
               }
-              public static boolean isFinished(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_finished"); }
-              public static void setFinished(ServerPlayer p) { p.getPersistentData().putBoolean("ut_finished", true); }
+
+              public static boolean isFinished(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_finished");
+              }
+
+              public static void setFinished(ServerPlayer p) {
+                  p.getPersistentData().putBoolean("ut_finished", true);
+              }
 
               public static void saveCheckpoint(ServerPlayer p, double x, double y, double z, String dim) {
                   CompoundTag t = p.getPersistentData();
@@ -257,11 +301,26 @@ jobs:
                   t.putDouble("ut_cp_z", z);
                   t.putString("ut_cp_dim", dim);
               }
-              public static boolean hasCheckpoint(ServerPlayer p) { return p.getPersistentData().getBoolean("ut_has_cp"); }
-              public static double getCpX(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_x"); }
-              public static double getCpY(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_y"); }
-              public static double getCpZ(ServerPlayer p) { return p.getPersistentData().getDouble("ut_cp_z"); }
-              public static String getCpDim(ServerPlayer p) { return p.getPersistentData().getString("ut_cp_dim"); }
+
+              public static boolean hasCheckpoint(ServerPlayer p) {
+                  return p.getPersistentData().getBoolean("ut_has_cp");
+              }
+
+              public static double getCpX(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_x");
+              }
+
+              public static double getCpY(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_y");
+              }
+
+              public static double getCpZ(ServerPlayer p) {
+                  return p.getPersistentData().getDouble("ut_cp_z");
+              }
+
+              public static String getCpDim(ServerPlayer p) {
+                  return p.getPersistentData().getString("ut_cp_dim");
+              }
           }
           EOF
 
@@ -296,8 +355,8 @@ jobs:
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID)
           public final class KnifeManager {
-              private static final ResourceLocation GROWTH_ID =
-                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "knife_growth");
+              private static final ResourceLocation GROWTH_ID = ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "knife_growth");
+
               private KnifeManager() {}
 
               public static boolean isKnife(ItemStack s) {
@@ -364,8 +423,6 @@ jobs:
               public static void onItemAttributes(ItemAttributeModifierEvent event) {
                   ItemStack stack = event.getItemStack();
                   if (!isKnife(stack)) return;
-                  if (event.getSlotType() != EquipmentSlot.MAINHAND) return;
-
                   int love = Math.max(1, GlobalLoveData.get());
                   double targetDamage;
                   if (stack.is(UndertaleGenocideMod.REAL_KNIFE.get())) {
@@ -373,13 +430,9 @@ jobs:
                   } else {
                       targetDamage = 3.0D + (love - 1) * 1.0D;
                   }
-
                   double playerGlobalBonus = GlobalLoveData.get() * 1.0D;
                   double modifier = targetDamage - 1.0D - playerGlobalBonus;
-
-                  event.addModifier(Attributes.ATTACK_DAMAGE,
-                      new AttributeModifier(GROWTH_ID, modifier, AttributeModifier.Operation.ADD_VALUE),
-                      EquipmentSlotGroup.MAINHAND);
+                  event.addModifier(Attributes.ATTACK_DAMAGE, new AttributeModifier(GROWTH_ID, modifier, AttributeModifier.Operation.ADD_VALUE), EquipmentSlotGroup.MAINHAND);
               }
 
               @SubscribeEvent
@@ -481,10 +534,8 @@ jobs:
               private static final Map<UUID, Long> DISCONNECT_AT = new ConcurrentHashMap<>();
               private static final int MAX_LOCAL_LOVE = 20;
               private static volatile File pendingDeleteDir = null;
-
               private static final int[] EXP_TABLE = {
-                  0, 10, 30, 70, 120, 200, 300, 500, 800, 1200,
-                  1700, 2500, 3500, 5000, 7000, 10000, 15000, 25000, 50000, 99999
+                      0, 10, 30, 70, 120, 200, 300, 500, 800, 1200, 1700, 2500, 3500, 5000, 7000, 10000, 15000, 25000, 50000, 99999
               };
 
               private GenocideManager() {}
@@ -575,14 +626,9 @@ jobs:
                   float amount = event.getAmount();
                   if (amount < 0.5F) return;
                   int color = target instanceof Player ? 1 : 0;
-                  PacketDistributor.sendToPlayersTrackingEntityAndSelf(target,
-                      new UndertaleNetwork.DamageNumberFx(
-                          target.getX(),
-                          target.getY() + target.getBbHeight() * 0.95D,
-                          target.getZ(),
-                          amount,
-                          color
-                      ));
+                  PacketDistributor.sendToPlayersTrackingEntityAndSelf(target, new UndertaleNetwork.DamageNumberFx(
+                          target.getX(), target.getY() + target.getBbHeight() * 0.95D, target.getZ(), amount, color
+                  ));
               }
 
               @SubscribeEvent
@@ -598,6 +644,7 @@ jobs:
 
                   ServerPlayer killer = getKiller(event.getSource());
                   if (killer == null) return;
+
                   ensureStartGlobal(killer);
                   if (GenocideData.isFinished(killer)) return;
 
@@ -621,6 +668,7 @@ jobs:
                   }
 
                   if (currentGlobal >= 20 && !GlobalLoveData.isRealKnife()) KnifeManager.onLove20Reached(killer);
+
                   if (newLove >= MAX_LOCAL_LOVE) {
                       KnifeManager.onLove20Reached(killer);
                       GenocideData.setFinished(killer);
@@ -642,7 +690,9 @@ jobs:
               }
 
               @SubscribeEvent
-              public static void onServerStarting(ServerStartingEvent event) { GlobalLoveData.load(); }
+              public static void onServerStarting(ServerStartingEvent event) {
+                  GlobalLoveData.load();
+              }
 
               @SubscribeEvent
               public static void onServerStopped(ServerStoppedEvent event) {
@@ -669,7 +719,9 @@ jobs:
                       if (now < entry.getValue()) continue;
                       ServerPlayer p = server.getPlayerList().getPlayer(entry.getKey());
                       if (p != null) {
-                          try { pendingDeleteDir = server.getWorldPath(LevelResource.ROOT).toFile(); } catch (Exception ignored) {}
+                          try {
+                              pendingDeleteDir = server.getWorldPath(LevelResource.ROOT).toFile();
+                          } catch (Exception ignored) {}
                           p.connection.disconnect(Component.literal("这里什么都不剩了，让我们去往下一个世界吧"));
                       }
                       DISCONNECT_AT.remove(entry.getKey());
@@ -694,27 +746,32 @@ jobs:
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, bus = EventBusSubscriber.Bus.MOD)
           public class UndertaleNetwork {
+
               public record DamageNumberFx(double x, double y, double z, float amount, int color) implements CustomPacketPayload {
-                  public static final Type<DamageNumberFx> TYPE =
-                      new Type<>(ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "damage_number"));
+                  public static final Type<DamageNumberFx> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "damage_number"));
+
                   public static final StreamCodec<RegistryFriendlyByteBuf, DamageNumberFx> STREAM_CODEC = StreamCodec.composite(
-                      ByteBufCodecs.DOUBLE, DamageNumberFx::x,
-                      ByteBufCodecs.DOUBLE, DamageNumberFx::y,
-                      ByteBufCodecs.DOUBLE, DamageNumberFx::z,
-                      ByteBufCodecs.FLOAT, DamageNumberFx::amount,
-                      ByteBufCodecs.VAR_INT, DamageNumberFx::color,
-                      DamageNumberFx::new
+                          ByteBufCodecs.DOUBLE, DamageNumberFx::x,
+                          ByteBufCodecs.DOUBLE, DamageNumberFx::y,
+                          ByteBufCodecs.DOUBLE, DamageNumberFx::z,
+                          ByteBufCodecs.FLOAT, DamageNumberFx::amount,
+                          ByteBufCodecs.VAR_INT, DamageNumberFx::color,
+                          DamageNumberFx::new
                   );
-                  @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+
+                  @Override
+                  public Type<? extends CustomPacketPayload> type() {
+                      return TYPE;
+                  }
               }
 
               @SubscribeEvent
               public static void register(RegisterPayloadHandlersEvent event) {
                   PayloadRegistrar r = event.registrar("1");
-                  r.playToClient(DamageNumberFx.TYPE, DamageNumberFx.STREAM_CODEC,
-                      (p, c) -> c.enqueueWork(() -> com.example.undertalegenocide.client.DamageNumberRenderer.add(
-                          p.x(), p.y(), p.z(), p.amount(), p.color()
-                      )));
+                  r.playToClient(DamageNumberFx.TYPE, DamageNumberFx.STREAM_CODEC, (p, c) -> c.enqueueWork(() ->
+                          com.example.undertalegenocide.client.DamageNumberRenderer.add(
+                                  p.x(), p.y(), p.z(), p.amount(), p.color()
+                          )));
               }
           }
           EOF
@@ -736,21 +793,27 @@ jobs:
           import net.neoforged.bus.api.SubscribeEvent;
           import net.neoforged.fml.common.EventBusSubscriber;
           import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+
           import java.util.List;
           import java.util.concurrent.CopyOnWriteArrayList;
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT)
           public class DamageNumberRenderer {
-              private static final ResourceLocation TEX =
-                  ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "textures/gui/damage_numbers.png");
+              private static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath(UndertaleGenocideMod.MODID, "textures/gui/damage_numbers.png");
 
               private static class Number {
                   final double x, y, z;
                   final float amount;
                   final int color;
                   final long start;
+
                   Number(double x, double y, double z, float amount, int color, long start) {
-                      this.x = x; this.y = y; this.z = z; this.amount = amount; this.color = color; this.start = start;
+                      this.x = x;
+                      this.y = y;
+                      this.z = z;
+                      this.amount = amount;
+                      this.color = color;
+                      this.start = start;
                   }
               }
 
@@ -791,6 +854,7 @@ jobs:
                       float size = 0.32F * pop;
                       float total = text.length() * size;
                       float startX = -total / 2.0F;
+
                       float r, g, b;
                       if (n.color == 1) { r = 1.0F; g = 0.15F; b = 0.15F; }
                       else if (n.color == 2) { r = 1.0F; g = 0.9F; b = 0.2F; }
@@ -836,7 +900,9 @@ jobs:
           public final class KeyBindings {
               public static final KeyMapping SAVE = new KeyMapping("key.undertalegenocide.save", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, "key.categories.undertalegenocide");
               public static final KeyMapping LOAD = new KeyMapping("key.undertalegenocide.load", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.undertalegenocide");
+
               private KeyBindings() {}
+
               @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
               public static class Register {
                   @SubscribeEvent
@@ -859,11 +925,13 @@ jobs:
           import net.neoforged.bus.api.SubscribeEvent;
           import net.neoforged.fml.common.EventBusSubscriber;
           import net.neoforged.neoforge.client.event.ClientTickEvent;
+
           import java.util.UUID;
 
           @EventBusSubscriber(modid = UndertaleGenocideMod.MODID, value = Dist.CLIENT)
           public final class ClientEvents {
               private ClientEvents() {}
+
               @SubscribeEvent
               public static void onClientTick(ClientTickEvent.Post event) {
                   Minecraft mc = Minecraft.getInstance();
@@ -893,6 +961,7 @@ jobs:
           cat > src/main/resources/META-INF/neoforge.mods.toml << 'EOF'
           modLoader="javafml"
           loaderVersion="[4,)"
+
           license="MIT"
 
           [[mods]]
@@ -992,8 +1061,10 @@ jobs:
                   raw += b'\x00'
                   for x in range(w):
                       raw += bytes(pixels[y][x])
+
               def chunk(tag, data):
                   return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+
               png = b'\x89PNG\r\n\x1a\n'
               png += chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
               png += chunk(b'IDAT', zlib.compress(raw, 9))
@@ -1031,7 +1102,8 @@ jobs:
               out = [row[:] for row in sheet]
               for y in range(16):
                   for x in range(16):
-                      if sheet[y][x] != clear: continue
+                      if sheet[y][x] != clear:
+                          continue
                       for dx, dy in ((1,0),(-1,0),(0,1),(0,-1)):
                           nx, ny = x+dx, y+dy
                           if 0 <= nx < 16 and 0 <= ny < 16 and sheet[ny][nx] != clear:
@@ -1057,10 +1129,11 @@ jobs:
                       p[y][x]=blade
                       if x+1<16: p[y][x+1]=blade
                       if y-1>=0: p[y-1][x]=blade
-                      if 8<=i<=11:
-                          if x+2<16: p[y][x+2]=sh
-                          if y-1>=0: p[y-1][x+1]=hi
-                      if 13<=i<=14 and x+1<16: p[y][x+1]=hi
+                  if 8<=i<=11:
+                      if x+2<16: p[y][x+2]=sh
+                      if y-1>=0: p[y-1][x+1]=hi
+                  if 13<=i<=14 and x+1<16:
+                      p[y][x+1]=hi
                   if 2<=i<=5:
                       p[y][x]=h
                       if x+1<16: p[y][x+1]=hs
@@ -1091,10 +1164,11 @@ jobs:
                       p[y][x]=blade
                       if x+1<16: p[y][x+1]=dark
                       if y-1>=0: p[y-1][x]=dark
-                      if 8<=i<=12:
-                          if x+2<16: p[y][x+2]=hi
-                          if y-1>=0: p[y-1][x+1]=hi
-                      if 13<=i<=14 and x+1<16: p[y][x+1]=hi
+                  if 8<=i<=12:
+                      if x+2<16: p[y][x+2]=hi
+                      if y-1>=0: p[y-1][x+1]=hi
+                  if 13<=i<=14 and x+1<16:
+                      p[y][x+1]=hi
                   if 2<=i<=5:
                       p[y][x]=h
                       if x+1<16: p[y][x+1]=hh
