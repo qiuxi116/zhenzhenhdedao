@@ -114,7 +114,6 @@ jobs:
           import net.minecraft.world.item.SwordItem;
           import net.minecraft.world.item.Tier;
           import net.minecraft.world.item.TooltipFlag;
-          import net.minecraft.world.item.TooltipContext;
           import java.util.List;
 
           public class ToyKnifeItem extends SwordItem {
@@ -128,7 +127,7 @@ jobs:
               }
 
               @Override
-              public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+              public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
                   tooltip.add(Component.literal("初始攻击力 3，随 LOVE 成长").withStyle(ChatFormatting.GRAY));
               }
           }
@@ -143,7 +142,6 @@ jobs:
           import net.minecraft.world.item.SwordItem;
           import net.minecraft.world.item.Tier;
           import net.minecraft.world.item.TooltipFlag;
-          import net.minecraft.world.item.TooltipContext;
           import java.util.List;
 
           public class RealKnifeItem extends SwordItem {
@@ -157,7 +155,7 @@ jobs:
               }
 
               @Override
-              public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+              public void appendHoverText(ItemStack stack, Item.TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
                   tooltip.add(Component.literal("一把真正的刀=)").withStyle(ChatFormatting.RED));
                   tooltip.add(Component.literal("初始 99 伤害，每 1 LOVE +10 伤害").withStyle(ChatFormatting.DARK_RED));
               }
@@ -283,12 +281,15 @@ jobs:
           import net.minecraft.world.entity.EquipmentSlotGroup;
           import net.minecraft.world.entity.ai.attributes.AttributeModifier;
           import net.minecraft.world.entity.ai.attributes.Attributes;
+          import net.minecraft.world.entity.item.ItemEntity;
           import net.minecraft.world.entity.player.Inventory;
+          import net.minecraft.world.entity.player.Player;
           import net.minecraft.world.item.ItemStack;
           import net.neoforged.bus.api.SubscribeEvent;
           import net.neoforged.fml.common.EventBusSubscriber;
           import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
           import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+          import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
           import net.neoforged.neoforge.event.entity.player.PlayerDestroyItemEvent;
           import net.neoforged.neoforge.event.entity.player.PlayerEvent;
           import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -363,7 +364,7 @@ jobs:
               public static void onItemAttributes(ItemAttributeModifierEvent event) {
                   ItemStack stack = event.getItemStack();
                   if (!isKnife(stack)) return;
-                  if (event.getSlotType() != EquipmentSlotGroup.MAINHAND) return;
+                  if (event.getSlotType() != EquipmentSlot.MAINHAND) return;
 
                   int love = Math.max(1, GlobalLoveData.get());
                   double targetDamage;
@@ -392,14 +393,15 @@ jobs:
               @SubscribeEvent
               public static void onDestroyItem(PlayerDestroyItemEvent event) {
                   if (isKnife(event.getOriginal())) {
-                      event.setCanceled(true);
                       if (event.getEntity() instanceof ServerPlayer sp) ensureKnife(sp);
                   }
               }
 
               @SubscribeEvent
-              public static void onPlayerDrops(PlayerEvent.PlayerDropsEvent event) {
-                  event.getDrops().removeIf(e -> isKnife(e.getItem()));
+              public static void onLivingDrops(LivingDropsEvent event) {
+                  if (event.getEntity() instanceof Player) {
+                      event.getDrops().removeIf(e -> isKnife(e.getItem()));
+                  }
               }
 
               @SubscribeEvent
@@ -803,7 +805,7 @@ jobs:
                       }
                       pose.popPose();
                   }
-          buffers.endBatch(type);
+                  buffers.endBatch(type);
                   LIST.removeIf(n -> (gameTime - n.start) >= 18L);
               }
 
